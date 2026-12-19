@@ -48,3 +48,12 @@ Sorumlu: ikisi birlikte
 1. `main` her zaman çalışır durumda kalır.
 2. Her iş kendi dalında yapılır (`feature/...`), PR ile birleştirilir, diğer kişi gözden geçirir.
 3. CI (Faz 2'den sonra) yeşil olmadan birleştirme yapılmaz.
+
+## Güvenlik notları (bilinçli kararlar)
+
+- **Kimlik doğrulama yok:** Rapordaki kapsam gereği (1.3) kullanıcı hesabı yok; API tek kişilik
+  bir öğretim demosu. İnternete açık bir sunucuda çalıştırılmamalı.
+- **`/metrics` herkese açık:** Prometheus'un taraması için gerekli. Faz 3'te Prometheus bu uç
+  noktaya Compose ağı içinden (`api:8000`) erişir; API dışarıya açılacaksa `/metrics` bir reverse
+  proxy ile dış erişime kapatılmalı. Metrik etiketlerinde kullanıcı girdisi yok (yol şablonu ve
+  bilinen HTTP metodları kullanılıyor).

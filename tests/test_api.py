@@ -96,3 +96,11 @@ def test_metrics_endpoint_exposes_request_metrics(client):
     # IDs must not leak into labels; the route template is used instead.
     assert 'path="/tasks/{task_id}"' in text
     assert 'path="/tasks/12345"' not in text
+
+
+def test_unknown_http_methods_do_not_create_new_metric_labels(client):
+    client.request("FOOBAR", "/health")
+
+    text = client.get("/metrics").text
+    assert 'method="FOOBAR"' not in text
+    assert 'method="OTHER"' in text

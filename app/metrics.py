@@ -16,6 +16,16 @@ REQUEST_DURATION = Histogram(
 )
 
 
+KNOWN_METHODS = {"GET", "POST", "PUT", "PATCH", "DELETE", "HEAD", "OPTIONS"}
+
+
+def _method_label(request: Request) -> str:
+    """Clients can send any method string; collapse unknown ones so they cannot
+    create an unbounded number of metric series."""
+    method = request.method.upper()
+    return method if method in KNOWN_METHODS else "OTHER"
+
+
 def _route_template(request: Request) -> str:
     """Use the route pattern (/tasks/{task_id}) instead of the raw URL so that
     IDs and other user input never become metric labels."""
@@ -36,8 +46,9 @@ async def metrics_middleware(request: Request, call_next):
         path = _route_template(request)
         if path != "/metrics":
             elapsed = time.perf_counter() - start
-            REQUEST_COUNT.labels(request.method, path, str(status)).inc()
-            REQUEST_DURATION.labels(request.method, path).observe(elapsed)
+            method = _method_label(request)
+            REQUEST_COUNT.labels(method, path, str(status)).inc()
+            REQUEST_DURATION.labels(method, path).observe(elapsed)
 
 
 def metrics_endpoint() -> Response:
