@@ -38,12 +38,26 @@ Sorumlu: Bilal Orhanlar (ortak gözden geçirme: Musa Çelik)
 
 Sorumlu: ikisi birlikte
 
-- [ ] `monitoring/prometheus.yml` (hedef `api:8000`, 15 sn)
-- [ ] Compose'a `prometheus` ve `grafana` servisleri
-- [ ] `grafana/provisioning/` – Prometheus veri kaynağı + panolar otomatik yüklensin
-- [ ] Pano: "StudyMate – Musa Celik and Bilal Orhanlar" (istek oranı + istek süresi)
-- [ ] Test trafiği (normal istekler + en az bir kontrollü hata)
-- [ ] Rapordaki Şekil 2–7 ekran görüntüleri
+Yapılandırma (tamamlandı):
+
+- [x] `monitoring/prometheus.yml` (hedef `api:8000`, 15 sn)
+- [x] Compose'a `prometheus` (v2.55.1) ve `grafana` (11.4.0) servisleri, kalıcı volume'lar
+- [x] `grafana/provisioning/` – Prometheus veri kaynağı + pano otomatik yükleniyor
+- [x] Pano: "StudyMate – Musa Celik and Bilal Orhanlar" – 7 panel (durum, toplam istek,
+      hatalar, ortalama süre, endpoint bazlı istek oranı, p95/ortalama süre, durum kodları)
+- [x] `scripts/generate_traffic.sh` – normal istekler + kontrollü 404 ve 422
+- [x] CI'da `monitoring` işi: promtool doğrulaması, tüm yığını başlatma, trafik,
+      Prometheus hedefi UP + veri, Grafana veri kaynağı + pano + sorgu kontrolü
+
+Elle yapılacaklar (Docker kurulu bir makinede):
+
+- [ ] `docker compose up --build` → `./scripts/generate_traffic.sh`
+- [ ] Rapordaki ekran görüntüleri:
+  - Şekil 2: `http://localhost:8000/health`
+  - Şekil 3: `POST /tasks` + `GET /tasks` (curl çıktısı veya `/docs`)
+  - Şekil 4: GitHub Actions'ta yeşil çalıştırma (test, build, monitoring)
+  - Şekil 5: Prometheus → Status → Targets (`studymate-api` UP)
+  - Şekil 6–7: Grafana panosu (istek oranı ve süre panelleri)
 - [ ] Raporun 12. (Problemler) ve 13. (Sonuç) bölümlerinin gerçek deneyimle doldurulması
 
 ## Çalışma düzeni
@@ -56,7 +70,10 @@ Sorumlu: ikisi birlikte
 
 - **Kimlik doğrulama yok:** Rapordaki kapsam gereği (1.3) kullanıcı hesabı yok; API tek kişilik
   bir öğretim demosu. İnternete açık bir sunucuda çalıştırılmamalı.
-- **`/metrics` herkese açık:** Prometheus'un taraması için gerekli. Faz 3'te Prometheus bu uç
+- **`/metrics` herkese açık:** Prometheus'un taraması için gerekli. Prometheus bu uç
   noktaya Compose ağı içinden (`api:8000`) erişir; API dışarıya açılacaksa `/metrics` bir reverse
   proxy ile dış erişime kapatılmalı. Metrik etiketlerinde kullanıcı girdisi yok (yol şablonu ve
   bilinen HTTP metodları kullanılıyor).
+- **Portlar yalnızca 127.0.0.1:** API, Prometheus ve Grafana makine dışından erişilemez.
+- **Grafana `admin`/`admin`:** Yalnızca yerel demo içindir; farklı şifre için git'e girmeyen
+  `.env` dosyasında `GRAFANA_ADMIN_PASSWORD` tanımlanır.

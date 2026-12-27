@@ -68,8 +68,65 @@ jobs:
             -H "Content-Type: application/json" \
             -d '{"title":"CI smoke test","due_date":"2026-12-31"}'
           echo
-          curl -fsS http://localhost:8000/tasks | grep -q "CI smoke test"
+          curl -fsS http://localhost:8000/tasks | grep "CI smoke test" > /dev/null
 
       - name: Container logs
         if: always()
         run: docker logs studymate || true
+
+  monitoring:
+    name: Monitoring stack end-to-end
+    needs: build
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Validate Prometheus config
+        run: |
+          docker run --rm -v "$PWD/monitoring:/cfg:ro" --entrypoint promtool \
+            prom/prometheus:v2.55.1 check config /cfg/prometheus.yml
+
+      - name: Start API, Prometheus and Grafana
+        run: docker compose up -d --build
+
+      - name: Wait for API
+        run: |
+          for i in $(seq 1 30); do curl -fsS http://localhost:8000/health && exit 0; sleep 2; done
+          exit 1
+
+      - name: Generate traffic
+        run: ./scripts/generate_traffic.sh http://localhost:8000 10
+
+      - name: Prometheus target is UP and has request data
+        run: |
+          for i in $(seq 1 20); do
+            up=$(curl -fsS 'http://localhost:9090/api/v1/query?query=up%7Bjob%3D%22studymate-api%22%7D' \
+              | python3 -c 'import json,sys; r=json.load(sys.stdin)["data"]["result"]; print(r[0]["value"][1] if r else "none")')
+            reqs=$(curl -fsS 'http://localhost:9090/api/v1/query?query=sum(http_requests_total)' \
+              | python3 -c 'import json,sys; r=json.load(sys.stdin)["data"]["result"]; print(r[0]["value"][1] if r else "0")')
+            echo "up=$up requests=$reqs"
+            if [ "$up" = "1" ] && [ "$reqs" != "0" ]; then exit 0; fi
+            sleep 3
+          done
+          exit 1
+
+      - name: Grafana has the Prometheus datasource and the dashboard
+        run: |
+          for i in $(seq 1 30); do curl -fsS http://localhost:3000/api/health && break; sleep 2; done
+          echo
+          curl -fsS -u admin:admin http://localhost:3000/api/datasources/uid/prometheus | grep '"type":"prometheus"' > /dev/null
+          curl -fsS -u admin:admin http://localhost:3000/api/dashboards/uid/studymate-api \
+            | grep 'StudyMate' > /dev/null
+          curl -fsS -u admin:admin -X POST http://localhost:3000/api/ds/query \
+            -H 'Content-Type: application/json' \
+            -d '{"from":"now-15m","to":"now","queries":[{"refId":"A","datasource":{"uid":"prometheus"},"expr":"sum(http_requests_total)","instant":true}]}' \
+            | tee /dev/stderr | grep '"values"' > /dev/null
+
+      - name: Stack logs
+        if: always()
+        run: docker compose logs --no-color
+
+      - name: Stop stack
+        if: always()
+        run: docker compose down -v

@@ -30,9 +30,38 @@ Interactive API docs are available at `http://localhost:8000/docs` while the app
 docker compose up --build
 ```
 
-The API is then available at `http://localhost:8000`. Data is stored in the
-`studymate_data` named volume, so it survives `docker compose down` / `up`.
-`docker compose down -v` deletes it.
+This starts three services:
+
+| Service | URL | Notes |
+|---------|-----|-------|
+| StudyMate API | http://localhost:8000 | docs at `/docs` |
+| Prometheus | http://localhost:9090 | Status → Targets should show `studymate-api` as **UP** |
+| Grafana | http://localhost:3000 | login `admin` / `admin`; the StudyMate dashboard is the home page |
+
+All ports are bound to `127.0.0.1` only. To use another Grafana password, create a
+`.env` file (git-ignored) with `GRAFANA_ADMIN_PASSWORD=...` before the first start.
+
+Data is kept in named volumes (`studymate_data`, `prometheus_data`, `grafana_data`), so it
+survives `docker compose down` / `up`. `docker compose down -v` deletes it.
+
+## Monitoring
+
+- Prometheus scrapes `api:8000/metrics` every 15 seconds (`monitoring/prometheus.yml`).
+- Grafana is provisioned automatically from `grafana/provisioning/` with the Prometheus
+  data source and the **StudyMate – Musa Celik and Bilal Orhanlar** dashboard
+  (`grafana/dashboards/studymate.json`):
+  - API status (UP/DOWN), total requests, error responses, average response time
+  - request rate by endpoint
+  - request duration (p95 per endpoint and overall average)
+  - responses by status code
+
+Generate traffic (including a controlled 404 and 422) so the panels have data:
+
+```bash
+./scripts/generate_traffic.sh            # defaults: http://localhost:8000, 20 rounds
+```
+
+Wait about 15 seconds for the next scrape, then open Grafana.
 
 ## Run locally without Docker
 
@@ -74,6 +103,9 @@ Tests use a temporary SQLite file per test, so they never touch `data/`.
 1. **Test** – Python 3.12, `pip install -r requirements-dev.txt`, `pytest -q`
 2. **Build** (only if tests pass) – validate `docker-compose.yml`, `docker build`,
    start the container and smoke-test `/health` and `/tasks`
+3. **Monitoring** (only if build passes) – `promtool check config`, start the full
+   Compose stack, generate traffic, then check that the Prometheus target is UP with
+   request data and that Grafana has the data source and dashboard and can query it
 
 `requirements.txt` holds runtime dependencies only (used by the image);
 `requirements-dev.txt` adds the test tools.
@@ -108,6 +140,11 @@ studymate/
 ├── tests/
 │   ├── conftest.py        # isolated test database fixture
 │   └── test_api.py
+├── monitoring/prometheus.yml
+├── grafana/
+│   ├── provisioning/      # data source + dashboard provider
+│   └── dashboards/studymate.json
+├── scripts/generate_traffic.sh
 ├── .github/workflows/ci.yml
 ├── docs/PHASES.md         # phase plan and status
 ├── Dockerfile
