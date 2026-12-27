@@ -6,7 +6,6 @@ Maintenance* final project (İstanbul Nişantaşı University).
 Team: Musa Çelik (20232022863), Bilal Orhanlar (20212022329)
 
 > Project status and the remaining work are tracked in [docs/PHASES.md](docs/PHASES.md).
-> Phase 1 (application) is done; Docker/CI (phase 2) and monitoring (phase 3) come next.
 
 ## Features
 
@@ -22,14 +21,25 @@ Interactive API docs are available at `http://localhost:8000/docs` while the app
 
 ## Requirements
 
-- Python 3.9+ (the Docker image in phase 2 will use 3.12)
+- Docker with Docker Compose v2 (to run the full stack)
+- Python 3.9+ (only for running the app or tests without Docker; the image uses 3.12)
 
-## Run locally
+## Run with Docker
+
+```bash
+docker compose up --build
+```
+
+The API is then available at `http://localhost:8000`. Data is stored in the
+`studymate_data` named volume, so it survives `docker compose down` / `up`.
+`docker compose down -v` deletes it.
+
+## Run locally without Docker
 
 ```bash
 python3 -m venv .venv
 source .venv/bin/activate
-pip install -r requirements.txt
+pip install -r requirements-dev.txt
 uvicorn app.main:app --reload --port 8000
 ```
 
@@ -56,6 +66,17 @@ pytest -q
 ```
 
 Tests use a temporary SQLite file per test, so they never touch `data/`.
+
+## Continuous integration
+
+`.github/workflows/ci.yml` runs on every push and pull request to `main`:
+
+1. **Test** – Python 3.12, `pip install -r requirements-dev.txt`, `pytest -q`
+2. **Build** (only if tests pass) – validate `docker-compose.yml`, `docker build`,
+   start the container and smoke-test `/health` and `/tasks`
+
+`requirements.txt` holds runtime dependencies only (used by the image);
+`requirements-dev.txt` adds the test tools.
 
 ## Configuration
 
@@ -87,7 +108,11 @@ studymate/
 ├── tests/
 │   ├── conftest.py        # isolated test database fixture
 │   └── test_api.py
+├── .github/workflows/ci.yml
 ├── docs/PHASES.md         # phase plan and status
-├── requirements.txt
+├── Dockerfile
+├── docker-compose.yml
+├── requirements.txt       # runtime dependencies
+├── requirements-dev.txt   # + test dependencies
 └── pytest.ini
 ```

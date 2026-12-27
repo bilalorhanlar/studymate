@@ -1,0 +1,16 @@
+services:
+  api:
+    build: .
+    image: studymate:local
+    ports:
+      # Bound to localhost only: the API has no authentication (see docs/PHASES.md).
+      - "127.0.0.1:8000:8000"
+    environment:
+      - DATABASE_URL=sqlite:////app/data/studymate.db
+      - LOG_LEVEL=INFO
+    volumes:
+      - studymate_data:/app/data
+    restart: unless-stopped
+
+volumes:
+  studymate_data:

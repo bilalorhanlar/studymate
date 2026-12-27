@@ -20,16 +20,19 @@ Sorumlu: Musa Çelik (ortak gözden geçirme: Bilal Orhanlar)
 - [x] Metrikler: `http_requests_total`, `http_request_duration_seconds` (etiketlerde kullanıcı girdisi yok, yol şablonu kullanılıyor)
 - [x] pytest testleri (izole geçici veritabanı)
 
-## Faz 2 – Paketleme ve CI
+## Faz 2 – Paketleme ve CI (tamamlandı)
 
 Sorumlu: Bilal Orhanlar (ortak gözden geçirme: Musa Çelik)
 
-- [ ] `Dockerfile` (`python:3.12-slim`, root olmayan kullanıcı)
-- [ ] `.dockerignore`
-- [ ] `docker-compose.yml` – şimdilik yalnızca `api` servisi + `studymate_data` volume
-- [ ] `.github/workflows/ci.yml` – checkout → Python 3.12 → pip install → pytest → docker build
-- [ ] Doğrulama: `docker compose config`, `docker compose up --build`, `curl localhost:8000/health`
-- [ ] Kanıt: başarılı GitHub Actions çalıştırmasının ekran görüntüsü
+- [x] `Dockerfile` (`python:3.12-slim`, root olmayan kullanıcı, HEALTHCHECK)
+- [x] `.dockerignore`
+- [x] `docker-compose.yml` – `api` servisi + `studymate_data` volume (port yalnızca 127.0.0.1)
+- [x] `requirements.txt` (çalışma zamanı) / `requirements-dev.txt` (+ test araçları) ayrımı
+- [x] `.github/workflows/ci.yml`
+  - Test işi: checkout → Python 3.12 → pip install → pytest
+  - Build işi (testler geçerse): `docker compose config` → `docker build` → konteyneri başlat → `/health` ve `/tasks` duman testi
+- [ ] Kanıt: başarılı GitHub Actions çalıştırmasının ekran görüntüsü (Şekil 4)
+- [ ] Yerelde `docker compose up --build` denemesi (geliştirme makinesinde Docker kurulu olmalı)
 
 ## Faz 3 – İzleme ve uçtan uca kanıt
 
